@@ -327,7 +327,7 @@ All configuration is environment-based; see `.env.example`.
 | `OCR_LOW_CONFIDENCE` | `60` | Mean OCR confidence (0–100) below which the user is warned |
 | `MAX_UPLOAD_MB` | `10` | Byte-size cap per upload |
 | `MAX_PDF_PAGES` | `50` | Page cap — a small compressed PDF can hold thousands of pages, and OCR memory scales with page count, not file size |
-| `FILE_RETENTION_DAYS` | `7` | Age after which the daily cleanup task deletes documents and files |
+| `FILE_RETENTION_DAYS` | `7` | Age after which the cleanup task (daily, and on every scheduler start) deletes documents and files |
 
 ### Storage
 
@@ -434,8 +434,9 @@ Implemented:
 - **Production invariants.** The app refuses to start with `ENV=production` if the JWT secret is
   still the default, cookies are not `Secure`, or a CORS origin is plaintext HTTP.
 - **Metrics are not public** — `/internal/metrics` requires a token.
-- **Data retention.** A daily Celery beat task deletes documents past `FILE_RETENTION_DAYS`, purges
-  their vectors, and sweeps unreferenced files.
+- **Data retention.** A Celery beat task runs daily and on every scheduler start. It deletes
+  documents past `FILE_RETENTION_DAYS` with their reports and vectors, and sweeps unreferenced
+  files on the local storage backend.
 - **Encryption at rest** on S3 (SSE-AES256); reports are served by short-lived signed URLs.
 
 Not implemented: MFA, email verification, password reset, audit logging, per-tenant isolation.
