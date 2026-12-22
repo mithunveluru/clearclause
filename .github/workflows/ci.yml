@@ -29,8 +29,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://clearclause:clearclause@localhost:5432/clearclause
       REDIS_URL: redis://localhost:6379/0
       JWT_SECRET: ci-secret
-      UPLOAD_DIR: /tmp/uploads
-      REPORT_DIR: /tmp/reports
+      STORAGE_DIR: /tmp/storage
     defaults:
       run:
         working-directory: backend
