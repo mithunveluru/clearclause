@@ -1,24 +1,26 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
-type Size = "md" | "lg";
+/** `mark` and `outline` are for blue backgrounds. */
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "mark" | "outline";
+type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium tracking-tight transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-smooth active:scale-[0.985] disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25";
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary:
-    "bg-brand text-white shadow-xs hover:bg-brand-accent hover:shadow-brand",
-  secondary:
-    "bg-surface text-ink border border-line-strong shadow-xs hover:border-ink/25 hover:bg-canvas",
-  ghost: "text-ink-2 hover:text-ink hover:bg-sunken",
-  danger: "bg-risk-high text-white shadow-xs hover:bg-risk-critical",
+  primary: "bg-brand text-white hover:bg-brand-deep",
+  secondary: "border border-line-strong bg-surface text-ink hover:border-ink-3 hover:bg-canvas",
+  ghost: "text-ink-2 hover:bg-sunken hover:text-ink",
+  danger: "bg-risk-high text-white hover:bg-risk-critical",
+  mark: "bg-mark text-ink hover:bg-white",
+  outline: "border border-white/40 text-white hover:border-white hover:bg-white/10",
 };
 
 const sizes: Record<Size, string> = {
-  md: "h-10 px-4 text-[0.875rem]",
-  lg: "h-12 px-6 text-[0.9375rem]",
+  sm: "h-9 px-3 text-[0.875rem]",
+  md: "h-11 px-4 text-[0.9375rem]",
+  lg: "h-[3.25rem] px-6 text-base",
 };
 
 function cls(variant: Variant, size: Size, extra?: string) {

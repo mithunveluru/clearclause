@@ -1,5 +1,4 @@
 import type { AISummary } from "@/lib/api";
-import { Surface } from "@/components/ui/Surface";
 
 // The only two constructs the model emits
 function Bold({ text }: { text: string }) {
@@ -25,34 +24,23 @@ export function AISummaryPanel({ summary }: { summary: AISummary }) {
     .filter(Boolean);
 
   return (
-    <Surface className="mt-8 px-8 py-6">
-      <div className="mb-4 flex items-baseline gap-2">
-        <h3 className="t-section">Summary</h3>
-        <span className="t-caption">grounded in the findings below</span>
-      </div>
+    <section aria-labelledby="summary-h" className="panel mt-10 p-6 sm:p-8">
+      <h2 id="summary-h" className="t-section">Written summary</h2>
+      <p className="mt-1 text-[0.9375rem] text-ink-3">AI-written. It restates the findings above and adds none of its own.</p>
 
-      <div className="space-y-2 text-[0.9375rem] leading-relaxed text-ink-2">
+      <div className="mt-4 max-w-prose space-y-2.5 text-base leading-relaxed text-ink-2">
         {lines.map((line, i) => {
           const bullet = line.match(/^[*-]\s+(.*)$/);
-          if (bullet) {
-            return (
-              <p key={i} className="flex gap-2 pl-1">
-                <span aria-hidden className="text-ink-3">
-                  •
-                </span>
-                <span>
-                  <Bold text={bullet[1]} />
-                </span>
-              </p>
-            );
-          }
-          return (
-            <p key={i}>
-              <Bold text={line} />
+          return bullet ? (
+            <p key={i} className="flex gap-2.5 pl-1">
+              <span aria-hidden>•</span>
+              <span><Bold text={bullet[1]} /></span>
             </p>
+          ) : (
+            <p key={i}><Bold text={line} /></p>
           );
         })}
       </div>
-    </Surface>
+    </section>
   );
 }

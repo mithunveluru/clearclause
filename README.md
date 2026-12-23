@@ -59,8 +59,8 @@ implementation of a document-analysis pipeline with an auditable AI layer.
 
 **Presentation**
 
-- Interactive Document Explorer with five views — Overview, Financial, Timeline, Sections,
-  Questions — plus a guided walkthrough.
+- Interactive Document Explorer with five views — Overview, findings by section, Money terms,
+  Dates and periods, Questions — plus a guided walkthrough.
 - Generated PDF report (ReportLab, purpose-built layout: cover, executive summary, per-finding
   analysis, cost impact).
 - Per-user scan history; documents are private to their owner.
@@ -131,7 +131,7 @@ skips, leaving the already-complete document intact.
 | Layer | Technology |
 |---|---|
 | Frontend | Next.js 15 (App Router), React 19, TypeScript 5.7 |
-| Styling / animation | Tailwind CSS 3.4, Framer Motion 11, lucide-react |
+| Styling / animation | Tailwind CSS 3.4, lucide-react |
 | State management | React hooks and local component state (no external store) |
 | API | FastAPI 0.115, Pydantic v2, SQLAlchemy 2.0 (async) |
 | Worker | Celery 5.4 with embedded beat, Redis broker |

@@ -1,27 +1,36 @@
 import Link from "next/link";
 
 /** A page with a folded corner and one highlighted line: the product in a glyph. */
-export function Mark({ className = "h-6 w-6" }: { className?: string }) {
+export function Mark({ className = "h-7 w-7", onBrand = false }: { className?: string; onBrand?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden fill="none">
-      <path d="M5 3.5h9.5L19 8v12.5H5z" className="fill-brand" />
-      <path d="M14.5 3.5V8H19" className="fill-brand-accent" />
-      <rect x="8" y="11" width="8" height="1.6" rx=".8" className="fill-white/55" />
-      <rect x="8" y="14.4" width="8" height="1.6" rx=".8" className="fill-ochre" />
-      <rect x="8" y="17.8" width="5" height="1.6" rx=".8" className="fill-white/55" />
+      <path d="M4 2h11l5 5v15H4z" className={onBrand ? "fill-white" : "fill-brand"} />
+      <path d="M15 2v5h5z" className={onBrand ? "fill-[#b9c4f3]" : "fill-brand-deep"} />
+      <path d="M7 10.5h10v1.8H7zM7 18h6v1.8H7z" className={onBrand ? "fill-brand/50" : "fill-white/70"} />
+      <path d="M6 13.6h12v3H6z" className="fill-mark" />
     </svg>
   );
 }
 
-export function Logo({ href = "/" }: { href?: string }) {
+export function Logo({
+  href = "/",
+  onBrand = false,
+  compact = false,
+}: {
+  href?: string;
+  onBrand?: boolean;
+  /** Hides the wordmark on small screens. */
+  compact?: boolean;
+}) {
   return (
     <Link
       href={href}
-      className="group inline-flex items-center gap-2 rounded-md text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25"
+      aria-label="ClearClause"
+      className={`inline-flex shrink-0 items-center gap-2 rounded ${onBrand ? "text-white" : "text-ink"}`}
     >
-      <Mark className="h-6 w-6 transition-transform duration-200 ease-smooth group-hover:-translate-y-px" />
-      <span className="text-[1rem] font-semibold tracking-[-0.015em]">
-        Clear<span className="text-ink-2">Clause</span>
+      <Mark onBrand={onBrand} />
+      <span className={`text-[1.125rem] font-bold tracking-[-0.025em] ${compact ? "hidden sm:inline" : ""}`}>
+        ClearClause
       </span>
     </Link>
   );

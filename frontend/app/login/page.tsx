@@ -35,15 +35,15 @@ export default function LoginPage() {
   return (
     <AuthShell
       title="Sign in"
-      subtitle="Continue to your documents."
-      footer={<>New to ClearClause? <Link href="/register" className="font-medium text-brand hover:underline">Create an account</Link></>}
+      subtitle="Your documents and their reviews are inside."
+      footer={<>New to ClearClause? <Link href="/register" className="link">Create an account</Link></>}
     >
       <Suspense fallback={null}><ResetNotice /></Suspense>
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      <form onSubmit={submit} className="flex flex-col gap-5">
         <Field label="Email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <div>
           <PasswordField label="Password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <Link href="/forgot-password" className="mt-2 inline-block text-[0.8125rem] text-ink-2 hover:text-brand hover:underline">
+          <Link href="/forgot-password" className="link mt-2.5 inline-block text-[0.9375rem]">
             Forgot your password?
           </Link>
         </div>

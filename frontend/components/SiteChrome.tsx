@@ -1,21 +1,19 @@
 "use client";
-import { AnimatePresence, m } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ButtonLink } from "@/components/ui/Button";
+import { Container } from "@/components/ui/Container";
 import { Logo } from "@/components/ui/Logo";
-import { Container } from "@/components/ui/Surface";
-import { easeSmooth } from "@/components/ui/motion";
 
 const NAV = [
-  ["Product", "/#product"],
   ["How it works", "/#how-it-works"],
-  ["Document types", "/#documents"],
-  ["Sample analysis", "/sample"],
+  ["Documents we read", "/#documents"],
+  ["Sample review", "/sample"],
 ] as const;
 
-export function SiteHeader() {
+/** `onBrand` sits on the landing page's blue opening; everywhere else it is a white bar. */
+export function SiteHeader({ onBrand = false }: { onBrand?: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -25,65 +23,56 @@ export function SiteHeader() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  const text = onBrand ? "text-white/85 hover:text-white" : "text-ink-2 hover:text-ink";
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/85 backdrop-blur-md print:hidden">
-      <Container className="flex h-16 items-center justify-between gap-6">
-        <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+    <header
+      className={`z-40 print:hidden ${onBrand ? "on-brand relative bg-brand" : "sticky top-0 border-b border-line bg-surface"}`}
+    >
+      <Container className="flex h-16 items-center gap-8">
+        <Logo onBrand={onBrand} />
+        <nav aria-label="Main" className="hidden flex-1 items-center gap-7 lg:flex">
           {NAV.map(([label, href]) => (
-            <Link
-              key={href}
-              href={href}
-              className="rounded-md px-3 py-2 text-[0.875rem] font-medium text-ink-2 transition-colors duration-150 hover:text-ink"
-            >
+            <Link key={href} href={href} className={`text-[0.9375rem] font-medium transition-colors ${text}`}>
               {label}
             </Link>
           ))}
         </nav>
-        <div className="hidden items-center gap-1 md:flex">
-          <ButtonLink href="/login" variant="ghost">Sign in</ButtonLink>
-          <ButtonLink href="/dashboard">Analyze a document</ButtonLink>
+        <div className="hidden items-center gap-6 lg:flex">
+          <Link href="/login" className={`text-[0.9375rem] font-medium transition-colors ${text}`}>Sign in</Link>
+          <ButtonLink href="/dashboard" size="sm" variant={onBrand ? "mark" : "primary"}>Review a document</ButtonLink>
         </div>
         <button
-          className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-ink md:hidden"
+          className={`-mr-2.5 ml-auto flex h-11 w-11 items-center justify-center lg:hidden ${onBrand ? "text-white" : "text-ink"}`}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="mobile-nav"
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? <X className="h-5 w-5" strokeWidth={1.75} /> : <Menu className="h-5 w-5" strokeWidth={1.75} />}
+          {open ? <X className="h-6 w-6" aria-hidden /> : <Menu className="h-6 w-6" aria-hidden />}
         </button>
       </Container>
-      <AnimatePresence>
-        {open && (
-          <m.nav
-            id="mobile-nav"
-            aria-label="Main"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: easeSmooth }}
-            className="border-t border-line bg-canvas md:hidden"
-          >
-            <Container className="flex flex-col py-3">
-              {NAV.map(([label, href]) => (
-                <Link
-                  key={href}
-                  href={href}
-                  onClick={() => setOpen(false)}
-                  className="border-b border-line py-3.5 text-[0.9375rem] font-medium text-ink"
-                >
-                  {label}
-                </Link>
-              ))}
-              <div className="mt-4 grid grid-cols-2 gap-2 pb-2">
-                <ButtonLink href="/login" variant="secondary">Sign in</ButtonLink>
-                <ButtonLink href="/dashboard">Analyze</ButtonLink>
-              </div>
-            </Container>
-          </m.nav>
-        )}
-      </AnimatePresence>
+      {open && (
+        <nav
+          id="mobile-nav"
+          aria-label="Main"
+          className="absolute inset-x-0 top-full animate-enter border-b border-line bg-surface text-ink shadow-raised lg:hidden"
+        >
+          <Container className="py-3">
+            {[...NAV, ["Sign in", "/login"] as const].map(([label, href]) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setOpen(false)}
+                className="block border-b border-line py-3.5 text-[1.0625rem] font-medium"
+              >
+                {label}
+              </Link>
+            ))}
+            <ButtonLink href="/dashboard" className="my-4 w-full">Review a document</ButtonLink>
+          </Container>
+        </nav>
+      )}
     </header>
   );
 }
@@ -93,9 +82,9 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
     title: "Product",
     links: [
       ["How it works", "/#how-it-works"],
-      ["Document types", "/#documents"],
-      ["Sample analysis", "/sample"],
-      ["Workspace", "/dashboard"],
+      ["Documents we read", "/#documents"],
+      ["Sample review", "/sample"],
+      ["Your documents", "/dashboard"],
     ],
   },
   {
@@ -118,32 +107,28 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-sunken/60 print:hidden">
-      <Container className="grid gap-10 py-14 sm:grid-cols-[1.4fr_repeat(3,1fr)]">
-        <div>
+    <footer className="border-t border-line bg-surface print:hidden">
+      <Container className="grid grid-cols-2 gap-10 py-14 md:grid-cols-[1.6fr_repeat(3,1fr)]">
+        <div className="col-span-2 md:col-span-1">
           <Logo />
-          <p className="mt-4 max-w-xs text-[0.8125rem] leading-relaxed text-ink-2">
-            Structured review of financial and property documents. Informational analysis
-            only — not legal or financial advice.
+          <p className="mt-4 max-w-xs text-[0.9375rem] leading-relaxed text-ink-2">
+            ClearClause points out clauses worth asking about. It does not give legal or
+            financial advice.
           </p>
+          <p className="mt-6 text-[0.875rem] text-ink-3">© {new Date().getFullYear()} ClearClause</p>
         </div>
         {FOOTER.map((col) => (
           <nav key={col.title} aria-label={col.title}>
-            <p className="text-[0.75rem] font-semibold text-ink">{col.title}</p>
+            <p className="text-[0.9375rem] font-semibold">{col.title}</p>
             <ul className="mt-3 space-y-2.5">
               {col.links.map(([label, href]) => (
                 <li key={href}>
-                  <Link href={href} className="text-[0.8125rem] text-ink-2 transition-colors hover:text-ink">
-                    {label}
-                  </Link>
+                  <Link href={href} className="text-[0.9375rem] text-ink-2 transition-colors hover:text-brand">{label}</Link>
                 </li>
               ))}
             </ul>
           </nav>
         ))}
-      </Container>
-      <Container className="border-t border-line py-6">
-        <p className="t-caption tabular-nums">© {new Date().getFullYear()} ClearClause</p>
       </Container>
     </footer>
   );

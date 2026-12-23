@@ -5,21 +5,37 @@
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
+    text-rendering: geometricPrecision;
+    scroll-padding-top: 5.5rem;
   }
   body {
-    @apply bg-canvas text-ink font-sans;
-    font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+    @apply bg-canvas font-sans text-ink;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold tracking-[-0.01em];
+    text-wrap: balance;
   }
   ::selection {
-    background: rgba(195, 167, 121, 0.32);
+    @apply bg-mark text-ink;
   }
-  /* Honor OS reduced-motion for CSS-driven animation (shimmer, pulse, transitions). */
+  /* One focus style for the whole app; `.on-brand` flips it where the page is blue */
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand;
+  }
+  .on-brand :focus-visible {
+    @apply outline-mark;
+  }
+  button:disabled {
+    @apply cursor-not-allowed;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.001ms !important;
+      animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.001ms !important;
       scroll-behavior: auto !important;
@@ -28,44 +44,47 @@
 }
 
 @layer components {
-  /* Typography scale — typography carries the design. */
-  /* Marketing only: the editorial serif. Working screens stay on the sans scale. */
   .t-display {
-    @apply font-serif text-[clamp(2.6rem,6vw,4.5rem)] font-normal leading-[1.04] tracking-[-0.025em];
+    @apply text-[clamp(2.75rem,7vw,5.25rem)] font-bold leading-[0.98] tracking-[-0.035em];
   }
-  .t-display-2 {
-    @apply font-serif text-[clamp(1.9rem,3.6vw,2.75rem)] font-normal leading-[1.1] tracking-[-0.02em];
+  .t-title {
+    @apply text-[clamp(1.75rem,3.4vw,2.5rem)] font-bold leading-[1.08] tracking-[-0.025em];
   }
-  .t-headline {
-    @apply text-[clamp(1.5rem,2.6vw,1.875rem)] font-semibold leading-[1.15] tracking-tight;
+  .t-page {
+    @apply text-[1.625rem] font-bold leading-tight tracking-[-0.02em];
   }
   .t-section {
-    @apply text-[1.0625rem] font-semibold tracking-tight;
+    @apply text-[1.125rem] font-semibold leading-snug;
   }
-  .t-body {
-    @apply text-[1.0625rem] leading-relaxed text-ink-2;
+  .panel {
+    @apply rounded-lg border border-line bg-surface;
   }
-  .t-caption {
-    @apply text-[0.8125rem] font-medium tracking-tight text-ink-3;
-  }
-  .eyebrow {
-    @apply text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-brand;
-  }
-  .hairline {
-    @apply border border-line;
-  }
-  .card {
-    @apply rounded-2xl border border-line bg-surface shadow-soft;
+  .link {
+    @apply font-medium text-brand underline decoration-brand/30 underline-offset-[3px] transition-colors hover:decoration-brand;
   }
   .field {
-    @apply h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 text-[0.9375rem] text-ink outline-none transition-[box-shadow,border-color] duration-150 placeholder:text-ink-3 focus:border-brand/60 focus:ring-4 focus:ring-brand/[0.12] aria-[invalid=true]:border-risk-high/60;
+    @apply h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-base text-ink transition-colors placeholder:text-ink-3 hover:border-ink-3 focus:border-brand focus:outline focus:outline-2 focus:outline-offset-0 focus:outline-brand/25 aria-[invalid=true]:border-risk-high sm:text-[0.9375rem];
   }
   .label {
-    @apply mb-1.5 block text-[0.8125rem] font-medium text-ink;
+    @apply mb-1.5 block text-[0.875rem] font-medium text-ink;
   }
-  /* Long-form legal/document prose. Authored pages stay clean; rhythm lives here. */
+  /* The highlighter. A gradient rather than a colour so it can be drawn left to right. */
+  .marker {
+    @apply box-decoration-clone bg-no-repeat px-[0.15em] py-[0.08em] text-ink;
+    margin-inline: -0.15em;
+    background-image: linear-gradient(theme(colors.mark.DEFAULT), theme(colors.mark.DEFAULT));
+    background-size: 100% 100%;
+  }
+  /* At display size the line box is taller than the line, so the stroke is inset to clear
+     the words above */
+  .marker-display {
+    @apply marker;
+    margin-inline: 0;
+    background-image: linear-gradient(transparent 20%, theme(colors.mark.DEFAULT) 20% 95%, transparent 95%);
+  }
+  /* Long-form legal prose */
   .prose-legal {
-    @apply text-[0.9375rem] leading-relaxed text-ink-2;
+    @apply text-base leading-relaxed text-ink-2;
   }
   .prose-legal p + p,
   .prose-legal p + ul,
@@ -79,10 +98,10 @@
     @apply font-semibold text-ink;
   }
   .prose-legal a {
-    @apply font-medium text-brand hover:underline;
+    @apply link;
   }
   .prose-legal table {
-    @apply mt-3 w-full border-collapse text-[0.875rem];
+    @apply mt-3 w-full border-collapse text-[0.9375rem];
   }
   .prose-legal th {
     @apply border-b border-line-strong py-2 pr-4 text-left font-semibold text-ink;
@@ -90,11 +109,13 @@
   .prose-legal td {
     @apply border-b border-line py-2 pr-4 align-top;
   }
+}
 
-  /* A ruled-paper wash for hero surfaces. Static: no motion behind reading text. */
-  .paper {
-    background-image:
-      linear-gradient(to bottom, rgba(250, 249, 246, 0) 0%, #faf9f6 92%),
-      repeating-linear-gradient(to bottom, transparent 0 31px, rgba(32, 35, 31, 0.045) 31px 32px);
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 }

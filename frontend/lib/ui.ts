@@ -1,31 +1,36 @@
+import type { ExplorerClause, ExplorerDoc } from "@/lib/api";
+
 export type SeverityKey = "critical" | "high" | "medium" | "low";
 
 /**
- * The one definition of the risk palette.
+ * The one definition of the risk palette. `tailwind.config.ts` builds the `risk-*`
+ * utilities from it; inline styles read it where severity is only known at runtime.
  *
- * `tailwind.config.ts` imports this to build the `risk-*` utilities, so a Tailwind class
- * and an inline `style` can no longer disagree — they did, across four separate copies of
- * these values. Inline styles are still needed wherever the severity is only known at
- * runtime, since Tailwind cannot build a class name from a variable.
- *
- * WCAG-checked. Each colour as text on its own tint:
- *   critical 7.20 · high 5.61 · medium 5.21 · low 5.52   (4.5 required)
- * and on both page backgrounds (canvas #faf9f6, surface #ffffff): 5.62 or better.
+ * lib/ui.test.ts holds every pair to WCAG AA, on its own tint and on the page.
  */
 export const RISK: Record<SeverityKey, { label: string; color: string; tint: string }> = {
-  critical: { label: "Critical", color: "#8f2a22", tint: "#f8ece9" },
-  high: { label: "High", color: "#a8392e", tint: "#f9eeea" },
-  medium: { label: "Medium", color: "#8a5a12", tint: "#f7f0e2" },
-  low: { label: "Low", color: "#3f6b3a", tint: "#eef3ea" },
+  critical: { label: "Critical", color: "#86190f", tint: "#fbe3e0" },
+  high: { label: "High", color: "#b42318", tint: "#fdecea" },
+  medium: { label: "Medium", color: "#8a4b00", tint: "#fdf0dc" },
+  low: { label: "Low", color: "#19683f", tint: "#e3f4ea" },
 };
 
-/** Forest green, the single interactive accent. 6.69:1 on white. */
-export const BRAND = "#4f6149";
+/** Surfaces and text. Yellow is the highlighter: it marks quoted wording. */
+export const COLORS = {
+  canvas: "#f4f6fa",
+  surface: "#ffffff",
+  sunken: "#e9edf4",
+  ink: "#121a2e",
+  ink2: "#434d64",
+  ink3: "#566077",
+  brand: "#2341c4",
+  brandDeep: "#172c8f",
+  mark: "#ffe45e",
+};
 
-/** For categories that carry no risk signal. Same value as the `ink-3` token (5.1:1). */
-export const NEUTRAL = "#6b6f68";
+const SEVERITY_ORDER: SeverityKey[] = ["critical", "high", "medium", "low"];
 
-/** Score bands are the severity scale under other names — derived, not restated. */
+/** Score bands are the severity scale under other names, so derived, not restated. */
 const BAND_SEVERITY: Record<string, SeverityKey> = {
   Low: "low",
   Moderate: "medium",
@@ -42,20 +47,42 @@ export function bandMeta(b: string) {
   return { ...RISK[BAND_SEVERITY[key]], tone: `${key} risk` };
 }
 
-/** Confidence rides the same scale, inverted: high confidence reads as low risk. */
-export function confidenceColor(confidence: number): string {
-  if (confidence >= 0.8) return RISK.low.color;
-  if (confidence >= 0.6) return RISK.medium.color;
-  return RISK.high.color;
+export type RankedFinding = ExplorerClause & { sectionId: string };
+
+/** Every finding in the document, worst first. Ties keep the document's own order. */
+export function rankFindings(explorer: ExplorerDoc): RankedFinding[] {
+  const rank = (s: string) => {
+    const i = SEVERITY_ORDER.indexOf(s as SeverityKey);
+    return i === -1 ? SEVERITY_ORDER.length : i;
+  };
+  return explorer.sections
+    .flatMap((s) => s.clauses.map((c) => ({ ...c, sectionId: s.id })))
+    .sort((a, b) => rank(a.risk_level) - rank(b.risk_level));
+}
+
+function sentenceCase(s: string): string {
+  const words = s.replace(/_/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
 }
 
 export function issueLabel(issueType: string): string {
-  return issueType
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return sentenceCase(issueType);
 }
 
 export function docTypeLabel(t: string | null | undefined): string {
   if (!t || t === "unknown") return "Unclassified";
-  return t.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return sentenceCase(t);
+}
+
+/** Extracted amounts arrive as bare digits ("150000"); everything else is shown as found. */
+export function formatFigure(value: string): string {
+  return /^\d{3,}$/.test(value) ? `₹${Number(value).toLocaleString("en-IN")}` : value;
+}
+
+const RETENTION_DAYS = 7;
+
+/** Whole days until automatic deletion, never negative. */
+export function daysLeft(createdAt: string, now = Date.now()): number {
+  const age = (now - new Date(createdAt).getTime()) / 86_400_000;
+  return Math.max(0, Math.ceil(RETENTION_DAYS - age));
 }
