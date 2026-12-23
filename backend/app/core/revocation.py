@@ -1,7 +1,7 @@
 """Refresh-token deny-list, so logout can actually end a session.
 
 Fails CLOSED, unlike the rate limiter: an unverifiable token is refused.
-Access tokens are unrevocable by design and kept short.
+Access tokens are not deny-listed, only kept short; a password change ends both kinds.
 """
 from datetime import datetime, timezone
 
@@ -16,23 +16,17 @@ class RevocationUnavailable(Exception):
     """Redis is unreachable, so revocation cannot be checked or recorded."""
 
 
-async def revoke(payload: dict) -> None:
-    """Deny-list this token until its own expiry."""
-    ttl = int(payload["exp"] - datetime.now(timezone.utc).timestamp())
-    if ttl <= 0:
-        return  # already expired; nothing to revoke
-    try:
-        await redis_client.setex(_PREFIX + payload["jti"], ttl, "1")
-    except RedisError as e:
-        raise RevocationUnavailable from e
+async def revoke(payload: dict) -> bool:
+    """Deny-list this token until its own expiry. False if it was already spent.
 
-
-async def is_revoked(payload: dict) -> bool:
+    One atomic step: checking first and writing after let simultaneous requests all
+    pass the check with the same token.
+    """
     jti = payload.get("jti")
-    if jti is None:
-        # Pre-jti token: unrevocable, so treat as spent
-        return True
+    ttl = int(payload["exp"] - datetime.now(timezone.utc).timestamp())
+    if jti is None or ttl <= 0:
+        return False
     try:
-        return bool(await redis_client.exists(_PREFIX + jti))
+        return bool(await redis_client.set(_PREFIX + jti, "1", ex=ttl, nx=True))
     except RedisError as e:
         raise RevocationUnavailable from e

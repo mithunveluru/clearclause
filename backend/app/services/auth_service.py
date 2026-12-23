@@ -9,9 +9,11 @@ from app.core.security import (
     create_reset_token,
     decode_reset_token,
     hash_password,
+    issued_for_password,
     reset_token_subject,
     verify_password,
 )
+from app.models.user import User
 from app.repositories.user_repo import UserRepository
 from app.schemas.auth import TokenResponse
 
@@ -54,14 +56,15 @@ class AuthService:
                 detail="Invalid email or password",
             )
         await lockout.clear(email)
-        return self._issue_tokens(user.id)
+        return self._issue_tokens(user)
 
-    async def refresh(self, user_id: int) -> TokenResponse:
-        if not await self.users.get_by_id(user_id):
+    async def refresh(self, payload: dict) -> TokenResponse:
+        user = await self.users.get_by_id(int(payload["sub"]))
+        if user is None or not issued_for_password(payload, user.password_hash):
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED, detail="Unknown user"
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is no longer valid"
             )
-        return self._issue_tokens(user_id)
+        return self._issue_tokens(user)
 
     async def request_password_reset(self, email: str) -> None:
         """Mail a reset link, if the address belongs to an account.
@@ -81,6 +84,8 @@ class AuthService:
 
     async def reset_password(self, token: str, new_password: str) -> None:
         """Set a new password from a reset token, or 400 if the link is no good.
+
+        Also signs out every session, since tokens are tied to the old password.
 
         One error for every failure mode — expired, forged, already used, unknown
         user — because the differences are only useful to someone guessing.
@@ -102,8 +107,8 @@ class AuthService:
         await lockout.clear(user.email)
 
     @staticmethod
-    def _issue_tokens(user_id: int) -> TokenResponse:
+    def _issue_tokens(user: User) -> TokenResponse:
         return TokenResponse(
-            access_token=create_access_token(user_id),
-            refresh_token=create_refresh_token(user_id),
+            access_token=create_access_token(user.id, user.password_hash),
+            refresh_token=create_refresh_token(user.id, user.password_hash),
         )
