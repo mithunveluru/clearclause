@@ -43,6 +43,11 @@ _SECTION_DEFS: dict[str, tuple[str, str, str]] = {
         "Cancellation & Renewal", "RotateCcw",
         "How and when you can exit or stop this agreement",
     ),
+    # Whatever _ISSUE_TO_SECTION does not map: all credit card and property findings
+    "other": (
+        "Terms to check", "AlertTriangle",
+        "Points specific to this type of document",
+    ),
 }
 
 _ISSUE_TO_SECTION: dict[str, str] = {
