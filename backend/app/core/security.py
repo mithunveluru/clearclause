@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -21,7 +23,14 @@ def verify_password(password: str, password_hash: str) -> bool:
     return bcrypt.checkpw(password.encode()[:72], password_hash.encode())
 
 
-def _make_token(subject: str, token_type: str, ttl: timedelta) -> str:
+def _password_mark(password_hash: str) -> str:
+    """Keyed, so a token's readable payload gives away nothing about the hash."""
+    return hmac.new(
+        settings.JWT_SECRET.encode(), password_hash.encode(), hashlib.sha256
+    ).hexdigest()[:32]
+
+
+def _make_token(subject: str, token_type: str, ttl: timedelta, password_hash: str) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
@@ -29,16 +38,22 @@ def _make_token(subject: str, token_type: str, ttl: timedelta) -> str:
         "iat": now,
         "exp": now + ttl,
         "jti": uuid.uuid4().hex,  # revocable individually
+        "pwd": _password_mark(password_hash),  # revocable all at once, by a password change
     }
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=ALGORITHM)
 
 
-def create_access_token(user_id: int) -> str:
-    return _make_token(str(user_id), "access", ACCESS_TTL)
+def create_access_token(user_id: int, password_hash: str) -> str:
+    return _make_token(str(user_id), "access", ACCESS_TTL, password_hash)
 
 
-def create_refresh_token(user_id: int) -> str:
-    return _make_token(str(user_id), "refresh", REFRESH_TTL)
+def create_refresh_token(user_id: int, password_hash: str) -> str:
+    return _make_token(str(user_id), "refresh", REFRESH_TTL, password_hash)
+
+
+def issued_for_password(payload: dict, password_hash: str) -> bool:
+    """False once the password has changed since this token was issued."""
+    return hmac.compare_digest(str(payload.get("pwd", "")), _password_mark(password_hash))
 
 
 def decode_token(token: str, expected_type: str) -> dict:

@@ -90,19 +90,31 @@ export type ExplorerDoc = {
 };
 
 // Echoed back to prove same-site origin
-function csrfHeaders(method?: string): Record<string, string> {
-  if (!method || method.toUpperCase() === "GET") return {};
-  const token = document.cookie
+function csrfCookie(): string | undefined {
+  return document.cookie
     .split("; ")
     .find((c) => c.startsWith("cc_csrf="))
     ?.split("=")[1];
+}
+
+function csrfHeaders(method?: string): Record<string, string> {
+  if (!method || method.toUpperCase() === "GET") return {};
+  const token = csrfCookie();
   return token ? { "X-CSRF-Token": decodeURIComponent(token) } : {};
 }
 
 // Deduplicate concurrent refreshes
 let _refreshing: Promise<boolean> | null = null;
 
+/** A refresh token works once, so tabs take turns. The CSRF cookie is replaced on every
+ *  refresh: if it changed while waiting, another tab has already renewed the session. */
 async function _tryRefresh(): Promise<boolean> {
+  if (!navigator.locks) return _refresh(); // plain-http origins have no Web Locks
+  const before = csrfCookie();
+  return navigator.locks.request("cc-refresh", () => csrfCookie() !== before || _refresh());
+}
+
+async function _refresh(): Promise<boolean> {
   try {
     const res = await fetch(`${BASE}/api/v1/auth/refresh`, {
       method: "POST",

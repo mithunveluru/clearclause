@@ -29,20 +29,20 @@ def test_password_hash_roundtrip():
 
 
 def test_access_token_roundtrip():
-    token = create_access_token(42)
+    token = create_access_token(42, "hash")
     payload = decode_token(token, expected_type="access")
     assert int(payload["sub"]) == 42
     assert payload["jti"]
 
 
 def test_each_token_gets_a_unique_jti():
-    a = decode_token(create_refresh_token(1), expected_type="refresh")
-    b = decode_token(create_refresh_token(1), expected_type="refresh")
+    a = decode_token(create_refresh_token(1, "hash"), expected_type="refresh")
+    b = decode_token(create_refresh_token(1, "hash"), expected_type="refresh")
     assert a["jti"] != b["jti"]
 
 
 def test_wrong_token_type_rejected():
-    refresh = create_refresh_token(7)
+    refresh = create_refresh_token(7, "hash")
     with pytest.raises(jwt.InvalidTokenError):
         decode_token(refresh, expected_type="access")
 

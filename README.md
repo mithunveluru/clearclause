@@ -412,6 +412,7 @@ Implemented:
   copy and a stolen token stayed valid for its full 7 days. Revoked JTIs are held in Redis only
   until natural expiry. This path **fails closed**: if revocation cannot be verified, the token is
   refused.
+  Every token is also tied to the current password, so a password reset signs out all sessions.
 - **Authorization.** Every document route is ownership-scoped at the repository layer, and covered
   by a dedicated authorization test suite.
 - **Rate limiting.** Fixed-window Redis limiter keyed on the real client IP (honoring

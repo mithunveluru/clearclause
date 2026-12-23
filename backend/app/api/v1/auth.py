@@ -57,9 +57,11 @@ def _account(db: AsyncSession = Depends(get_db)) -> AccountService:
 
 
 def _clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie("cc_token", path="/")
-    response.delete_cookie("cc_refresh", path=REFRESH_PATH)
-    response.delete_cookie(csrf.COOKIE, path="/")
+    # Browsers ignore a cross-site deletion that lacks these
+    shared = {"samesite": settings.COOKIE_SAMESITE, "secure": settings.COOKIE_SECURE}
+    response.delete_cookie("cc_token", path="/", **shared)
+    response.delete_cookie("cc_refresh", path=REFRESH_PATH, **shared)
+    response.delete_cookie(csrf.COOKIE, path="/", **shared)
 
 
 @router.post(
@@ -107,12 +109,11 @@ async def refresh(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
 
     try:
-        if await revocation.is_revoked(payload):
+        tokens = await svc.refresh(payload)
+        if not await revocation.revoke(payload):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token is no longer valid"
             )
-        tokens = await svc.refresh(int(payload["sub"]))
-        await revocation.revoke(payload)
     except revocation.RevocationUnavailable:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
