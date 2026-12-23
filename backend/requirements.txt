@@ -1,7 +1,8 @@
 # Web / API
-fastapi==0.115.6
+fastapi==0.168.4
+starlette==1.11.2  # pinned: serves every request, and FastAPI only sets a floor
 uvicorn[standard]==0.34.0
-python-multipart==0.0.20
+python-multipart==0.0.37
 
 # Config / validation
 pydantic==2.10.4
@@ -16,10 +17,11 @@ psycopg2-binary==2.9.10  # sync driver for Alembic migrations
 
 # Auth
 bcrypt==4.2.1
-pyjwt==2.10.1
+pyjwt==2.15.1
 
 # Worker / queue
 celery==5.4.0
+kombu==5.4.2  # pinned: 5.7 rejects redis 5.x at connect time, which pip does not catch
 redis==5.2.1
 
 # RAG (V3) — vector store client; embeddings/LLM go over HTTP via httpx
@@ -31,25 +33,25 @@ boto3==1.35.92
 # OCR
 pytesseract==0.3.13
 pdf2image==1.17.0
-Pillow==11.0.0
-pdfplumber==0.11.4
+Pillow==13.0.0
+pdfplumber==0.11.11
 
 # Reports
 reportlab==4.2.5
 
-# Observability
-opentelemetry-sdk==1.29.0
-opentelemetry-exporter-otlp-proto-grpc==1.29.0
-opentelemetry-instrumentation-fastapi==0.50b0
-opentelemetry-instrumentation-sqlalchemy==0.50b0
-opentelemetry-instrumentation-celery==0.50b0
-opentelemetry-instrumentation-redis==0.50b0
-prometheus-fastapi-instrumentator==7.0.0
+# Observability (sdk 1.46 drops LoggingHandler, which app/telemetry.py uses)
+opentelemetry-sdk==1.45.3
+opentelemetry-exporter-otlp-proto-grpc==1.45.3
+opentelemetry-instrumentation-fastapi==0.66b3
+opentelemetry-instrumentation-sqlalchemy==0.66b3
+opentelemetry-instrumentation-celery==0.66b3
+opentelemetry-instrumentation-redis==0.66b3
+prometheus-fastapi-instrumentator==8.1.1
 sentry-sdk==2.19.2  # error reporting; inert without SENTRY_DSN
 
 # HTTP client for embeddings and LLM calls
 httpx==0.28.1
 
 # Tests
-pytest==8.3.4
-pytest-asyncio==0.25.0
+pytest==9.0.3
+pytest-asyncio==1.4.0
