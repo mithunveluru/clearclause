@@ -1,89 +1,68 @@
 "use client";
-import { AnimatePresence, m } from "framer-motion";
-import { viewTransition } from "@/components/ui/motion";
-import { HelpCircle, MessageSquare, Send } from "lucide-react";
+import { ArrowUp, Check, Copy, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { askQuestion, type Citation, type SuggestedQuestion } from "@/lib/api";
-import { BRAND, NEUTRAL, RISK } from "@/lib/ui";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
+/** `off` covers servers without live Q&A, which never report the index as ready. */
+export type QaState = "ready" | "pending" | "off" | "sample";
 type Msg = { role: "user" | "assistant"; content: string; citations?: Citation[] };
 
-// Brand indigo, not a one-off violet outside the palette
-const CATEGORY_COLORS: Record<string, string> = {
-  cost: RISK.medium.color,
-  penalty: RISK.high.color,
-  cancellation: BRAND,
-  rights: RISK.low.color,
-};
-
 function citationLabel(c: Citation) {
-  const p = [];
-  if (c.section) p.push(c.section);
-  if (c.page != null) p.push(`p${c.page}`);
-  return p.join(" · ") || "Clause";
+  return [c.section, c.page != null && `page ${c.page}`].filter(Boolean).join(", ") || "Source clause";
 }
 
-function ExpandableCitation({ c }: { c: Citation }) {
-  const [open, setOpen] = useState(false);
+function CopyAll({ questions }: { questions: SuggestedQuestion[] }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(questions.map((q, i) => `${i + 1}. ${q.question}`).join("\n"));
+      setState("copied");
+    } catch {
+      setState("failed"); // clipboard needs https and permission
+    }
+    setTimeout(() => setState("idle"), 2500);
+  }
+  const Icon = state === "copied" ? Check : Copy;
   return (
-    <span className="inline-flex flex-col items-start">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="rounded-md border border-line px-2 py-0.5 text-[0.6875rem] font-medium text-ink-2 hover:border-brand/40 hover:text-brand transition"
-      >
-        {citationLabel(c)}
-      </button>
-      <AnimatePresence>
-        {open && c.snippet && (
-          <m.span
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
-            className="mt-1 block max-w-xs overflow-hidden rounded-md bg-sunken/60 px-2.5 py-1.5 text-[0.75rem] italic leading-relaxed text-ink-2"
-          >
-            {c.snippet}
-          </m.span>
-        )}
-      </AnimatePresence>
-    </span>
+    <Button variant="secondary" size="sm" onClick={copy} className="self-start">
+      <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
+      <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Couldn’t copy" : "Copy all"}</span>
+    </Button>
   );
 }
 
 export function QuestionsView({
   docId,
   questions,
-  qaReady,
+  qa,
 }: {
-  docId: number;
+  docId?: number;
   questions: SuggestedQuestion[];
-  qaReady: boolean;
+  qa: QaState;
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const live = qa === "ready" && docId != null;
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (messages.length) end.current?.scrollIntoView({ block: "nearest" });
   }, [messages]);
 
   async function submit(question: string) {
-    if (!question.trim() || busy || !qaReady) return;
+    if (!live || busy || !question.trim()) return;
     setMessages((prev) => [...prev, { role: "user", content: question }]);
     setInput("");
     setBusy(true);
     try {
       const a = await askQuestion(docId, question);
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: a.answer, citations: a.citations },
-      ]);
+      setMessages((prev) => [...prev, { role: "assistant", content: a.answer, citations: a.citations }]);
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "Sorry — couldn't answer that right now." },
+        { role: "assistant", content: "That question couldn’t be answered just now. Try again in a moment." },
       ]);
     } finally {
       setBusy(false);
@@ -91,111 +70,99 @@ export function QuestionsView({
   }
 
   return (
-    <m.div {...viewTransition}>
-      <h2 className="mb-1 text-[1.375rem] font-semibold tracking-tight">Questions to Ask</h2>
-      <p className="mb-6 t-body text-ink-2">
-        Ask these before signing. Every answer is grounded in the document with citations.
-      </p>
+    <>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-[1.5rem] leading-tight">Questions to ask</h2>
+          <p className="mt-1.5 text-base text-ink-2">Put these to the other side before you sign, and get the answers in writing.</p>
+        </div>
+        {questions.length > 0 && <CopyAll questions={questions} />}
+      </div>
 
-      {questions.length > 0 && (
-        <div className="mb-8 space-y-2">
-          <p className="t-caption mb-3 uppercase">Detected from this document</p>
-          {questions.map((q, i) => {
-            const color = CATEGORY_COLORS[q.category] ?? NEUTRAL;
-            return (
-              <m.button
-                key={i}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.04, duration: 0.3 }}
-                onClick={() => qaReady && submit(q.question)}
-                disabled={!qaReady}
-                className="flex w-full items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition hover:border-brand/30 hover:bg-brand/[0.02] disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <HelpCircle
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  style={{ color }}
-                  strokeWidth={1.75}
-                />
-                <span className="text-[0.9375rem] leading-relaxed">{q.question}</span>
-              </m.button>
-            );
-          })}
+      {questions.length > 0 ? (
+        <ol className="panel mt-6 divide-y divide-line">
+          {questions.map((q, i) => (
+            <li key={q.question} className="flex flex-col gap-x-4 gap-y-2 px-5 py-4 sm:flex-row sm:items-baseline">
+              <span className="flex flex-1 gap-3 text-[1.0625rem] leading-relaxed">
+                <span className="w-5 shrink-0 font-semibold text-brand">{i + 1}.</span>
+                {q.question}
+              </span>
+              {live && (
+                <button
+                  onClick={() => submit(q.question)}
+                  disabled={busy}
+                  className="link shrink-0 self-start text-[0.9375rem] disabled:opacity-50"
+                >
+                  Check the document<span className="sr-only"> for: {q.question}</span>
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="panel mt-6 px-5 py-5 text-base leading-relaxed text-ink-2">
+          No specific questions came out of this review. If you’re unsure about anything in the
+          document, ask for it to be explained in writing.
+        </p>
+      )}
+
+      {qa === "sample" && (
+        <div className="mt-8">
+          <p className="text-base text-ink-2">In your own reviews, these come from the findings in your document.</p>
+          <ButtonLink href="/register" className="mt-4">Create an account</ButtonLink>
         </div>
       )}
 
-      {qaReady ? (
-        <>
-          <div className="mb-1 flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-ink-3" strokeWidth={1.75} />
-            <p className="t-section">Ask about this document</p>
+      {qa === "pending" && (
+        <p className="mt-8 flex items-center gap-2.5 text-base text-ink-2" role="status">
+          <Loader2 className="h-[18px] w-[18px] animate-spin text-brand" aria-hidden />
+          Getting this document ready for your own questions…
+        </p>
+      )}
+
+      {live && (
+        <section aria-labelledby="ask-h" className="mt-10">
+          <h3 id="ask-h" className="t-section">Ask your own question</h3>
+          <p className="mt-1 text-base text-ink-2">Answers come only from this document and name the page they used.</p>
+
+          <div className="mt-5 space-y-5" aria-live="polite">
+            {messages.map((msg, i) =>
+              msg.role === "user" ? (
+                <p key={i} className="ml-auto w-fit max-w-[85%] animate-enter rounded-lg bg-brand px-4 py-3 text-base text-white">{msg.content}</p>
+              ) : (
+                <div key={i} className="max-w-[92%] animate-enter">
+                  <p className="whitespace-pre-wrap text-base leading-relaxed">{msg.content}</p>
+                  {msg.citations?.map((c, j) => (
+                    <details key={j} className="mt-2 text-[0.9375rem]">
+                      <summary className="w-fit cursor-pointer font-medium text-brand">{citationLabel(c)}</summary>
+                      <p className="mt-2 font-contract text-[1.0625rem] leading-relaxed"><span className="marker">{c.snippet}</span></p>
+                    </details>
+                  ))}
+                </div>
+              ),
+            )}
+            {busy && (
+              <p className="flex items-center gap-2 text-base text-ink-3">
+                <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden /> Reading the document…
+              </p>
+            )}
+            <div ref={end} />
           </div>
-          <p className="t-caption mb-4">Answers cite the page and clause they came from.</p>
 
-          {messages.length > 0 && (
-            <div className="mb-4 space-y-3">
-              {messages.map((msg, i) => (
-                <m.div
-                  key={i}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25 }}
-                  className={msg.role === "user" ? "text-right" : ""}
-                >
-                  <div
-                    className={`inline-block max-w-[88%] rounded-xl px-4 py-2.5 text-left text-[0.9375rem] leading-relaxed ${
-                      msg.role === "user" ? "bg-brand text-white" : "bg-sunken/60 text-ink"
-                    }`}
-                  >
-                    {msg.content}
-                  </div>
-                  {msg.citations && msg.citations.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1.5 justify-end">
-                      {msg.citations.map((c, j) => (
-                        <ExpandableCitation key={j} c={c} />
-                      ))}
-                    </div>
-                  )}
-                </m.div>
-              ))}
-              {busy && (
-                <p className="text-[0.8125rem] font-medium text-brand animate-pulse">
-                  Thinking…
-                </p>
-              )}
-              <div ref={endRef} />
-            </div>
-          )}
-
-          <form
-            onSubmit={(e) => { e.preventDefault(); submit(input); }}
-            className="flex gap-2"
-          >
+          <form onSubmit={(e) => { e.preventDefault(); submit(input); }} className="mt-5 flex gap-2.5">
             <input
               className="field flex-1"
-              aria-label="Ask a question about this document"
+              aria-label="Your question"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="e.g. Can I cancel this agreement early?"
+              placeholder="Can I cancel this agreement early?"
             />
-            <button
-              type="submit"
-              disabled={busy}
-              aria-label="Send question"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs transition hover:bg-brand-accent disabled:opacity-40"
-            >
-              <Send className="h-4 w-4" strokeWidth={2} />
-            </button>
+            <Button disabled={busy || !input.trim()} aria-label="Ask">
+              <ArrowUp className="h-5 w-5" strokeWidth={2.25} aria-hidden />
+            </Button>
           </form>
-        </>
-      ) : (
-        <div className="flex items-center gap-3 rounded-xl border border-line bg-sunken/60 px-4 py-4">
-          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand" />
-          <p className="t-body text-ink-3">
-            Generating embeddings — Q&amp;A turns on automatically in a few seconds.
-          </p>
-        </div>
+        </section>
       )}
-    </m.div>
+    </>
   );
 }

@@ -1,12 +1,10 @@
-"use client";
-import { AnimatePresence, m } from "framer-motion";
-import { easeSmooth } from "@/components/ui/motion";
-import { BookOpen, ChevronRight, ExternalLink, Lightbulb, MessageSquare } from "lucide-react";
-import { useState } from "react";
-import { confidenceColor, issueLabel, severityMeta } from "@/lib/ui";
+import { ExternalLink } from "lucide-react";
+import { SeverityTag } from "@/components/ui/Severity";
 import { documentFileUrl, type ExplorerClause } from "@/lib/api";
+import { issueLabel } from "@/lib/ui";
 
-export type ReadingMode = "consumer" | "professional" | "negotiation" | "financial";
+/** What the reader is doing: understanding the clause, or preparing to push back on it. */
+export type Lens = "explain" | "negotiate";
 
 const NEGOTIATION_TIPS: Record<string, string> = {
   processing_fee: "Often negotiable — ask for a 0.5–1% reduction or waiver for existing customers.",
@@ -23,188 +21,83 @@ const NEGOTIATION_TIPS: Record<string, string> = {
   service_fee: "Ask whether this fee is waived for online processing or for customers above a certain value.",
 };
 
-/** The wording a finding rests on, plus a way into the document itself.
- *
- * Present in every reading mode: this used to be visible only in Professional, which hid
- * the evidence from exactly the readers least able to take a finding on faith. */
-function Evidence({
-  clause,
-  docId,
-  defaultOpen,
-}: {
-  clause: ExplorerClause;
-  docId?: number;
-  defaultOpen: boolean;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  const page = clause.page_number;
-  const quote = clause.original_text;
-  if (!quote && page == null) return null;
-
+/** The wording a finding rests on, shown beside it so nothing has to be taken on faith. */
+function Source({ quote, page, docId }: { quote: string; page: number | null; docId?: number }) {
   return (
-    <div className="mt-4 border-t border-line pt-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        {quote && (
-          <button
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[0.8125rem] font-medium text-ink-2 transition hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
-          >
-            <ChevronRight
-              className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "rotate-90" : ""}`}
-              strokeWidth={2}
-              aria-hidden
-            />
-            Exact wording{page != null ? ` · page ${page}` : ""}
-          </button>
-        )}
-
-        {docId != null && (
-          <a
-            href={documentFileUrl(docId, page)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[0.8125rem] font-medium text-ink-2 transition hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
-          >
-            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
-            {page != null ? `Open page ${page}` : "Open document"}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
-
-        {!quote && docId == null && page != null && (
-          <span className="t-caption">Source: page {page}</span>
-        )}
-      </div>
-
-      <AnimatePresence initial={false}>
-        {open && quote && (
-          <m.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22, ease: easeSmooth }}
-            className="overflow-hidden"
-          >
-            <figure className="mt-2.5 border-l-2 border-ochre bg-[#fdfcfa] px-4 py-3">
-              <figcaption className="text-[0.6875rem] font-medium uppercase tracking-[0.12em] text-ink-3">
-                From the document{page != null ? ` · page ${page}` : ""}
-              </figcaption>
-              <blockquote className="mt-1.5 font-serif text-[0.9375rem] leading-relaxed text-ink">{quote}</blockquote>
-            </figure>
-          </m.div>
-        )}
-      </AnimatePresence>
+    <div className="border-b border-line bg-[#fdfdfb] px-5 py-6 sm:px-7 xl:border-b-0 xl:border-r">
+      <blockquote className="font-contract text-[1.1875rem] leading-[1.75]">
+        <span className="marker">{quote}</span>
+      </blockquote>
+      {(page != null || docId != null) && (
+        <p className="mt-5 flex flex-wrap items-center gap-x-4 text-[0.9375rem] text-ink-3">
+          {page != null && <span>Page {page}</span>}
+          {docId != null && (
+            <a href={documentFileUrl(docId, page)} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1.5">
+              See it in the document
+              <ExternalLink className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          )}
+        </p>
+      )}
     </div>
   );
 }
 
 export function ClauseCard({
   clause,
-  mode,
-  index,
+  lens,
   docId,
+  highlighted = false,
 }: {
   clause: ExplorerClause;
-  mode: ReadingMode;
-  index: number;
+  lens: Lens;
   docId?: number;
+  /** Set when the reader jumped straight to this finding. */
+  highlighted?: boolean;
 }) {
-  const sev = severityMeta(clause.risk_level);
-  const label = issueLabel(clause.issue_type);
   const tip = NEGOTIATION_TIPS[clause.issue_type];
-
   return (
-    <m.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: Math.min(index * 0.06, 0.3), ease: easeSmooth }}
-      className="rounded-xl border border-line bg-surface p-6 shadow-xs"
+    <article
+      id={clause.finding_id != null ? `finding-${clause.finding_id}` : undefined}
+      className={`grid overflow-hidden rounded-lg border bg-surface ${
+        clause.original_text ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" : ""
+      } ${
+        highlighted ? "border-brand ring-2 ring-brand/25" : "border-line"
+      }`}
     >
-      <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <span
-          className="h-2.5 w-2.5 rounded-full shrink-0"
-          style={{ backgroundColor: sev.color }}
-        />
-        <span className="font-semibold tracking-tight text-[1rem]">{label}</span>
-        <span
-          className="rounded-md px-2 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em]"
-          style={{ color: sev.color, backgroundColor: sev.tint }}
-        >
-          {sev.label}
-        </span>
-        <span className="ml-auto flex items-center gap-1.5">
-          <span className="t-caption">{Math.round(clause.confidence * 100)}%</span>
-          <span className="w-14 h-1.5 rounded-full bg-sunken/60 overflow-hidden" title={`${Math.round(clause.confidence * 100)}% confidence`}>
-            <span
-              className="block h-full rounded-full"
-              style={{
-                width: `${Math.round(clause.confidence * 100)}%`,
-                backgroundColor: confidenceColor(clause.confidence),
-              }}
-            />
-          </span>
-        </span>
-      </div>
-
-      {(mode === "consumer" || mode === "professional" || mode === "financial") && (
-        <div className="mb-3">
-          <p className="mb-1 flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wider text-ink-3">
-            <BookOpen className="h-3 w-3" />
-            {mode === "professional" ? "Plain English" : "What this means"}
-          </p>
-          <p className="text-[0.9375rem] leading-relaxed text-ink">{clause.plain_english}</p>
-        </div>
-      )}
-
-      {clause.why_it_matters && mode !== "negotiation" && (
-        <div className="mb-3">
-          <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-ink-3">
-            Why it matters
-          </p>
-          <p className="text-[0.9375rem] leading-relaxed text-ink-2">{clause.why_it_matters}</p>
-        </div>
-      )}
-
-      {mode === "negotiation" ? (
-        <>
-          <div className="mb-3 rounded-xl border border-line bg-sunken/60 px-4 py-3">
-            <p className="mb-1 flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wider text-ink-3">
-              <MessageSquare className="h-3 w-3" />
-              What to ask
+      {clause.original_text && <Source quote={clause.original_text} page={clause.page_number} docId={docId} />}
+      <div className="px-5 py-6 sm:px-7">
+        <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[1.1875rem]">
+          {issueLabel(clause.issue_type)} <SeverityTag level={clause.risk_level} />
+        </h3>
+        {lens === "explain" ? (
+          <>
+            <p className="mt-3 text-base leading-relaxed">{clause.plain_english}</p>
+            {clause.why_it_matters && <p className="mt-2 text-base leading-relaxed text-ink-2">{clause.why_it_matters}</p>}
+            <p className="mt-5 border-t border-line pt-4 text-base leading-relaxed">
+              <span className="font-semibold">What to do: </span>
+              {clause.action_text}
             </p>
-            <p className="text-[0.9375rem] leading-relaxed">{clause.action_text}</p>
-          </div>
-          {tip && (
-            <div
-              className="rounded-xl px-4 py-3"
-              style={{ backgroundColor: sev.tint, borderLeft: `3px solid ${sev.color}` }}
-            >
-              <p className="mb-1 flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wider"
-                style={{ color: sev.color }}>
-                <Lightbulb className="h-3 w-3" />
-                Negotiation angle
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-base leading-relaxed">
+              <span className="font-semibold">Ask for: </span>
+              {clause.action_text}
+            </p>
+            {tip && (
+              <p className="mt-4 border-t border-line pt-4 text-base leading-relaxed">
+                <span className="font-semibold">Room to negotiate: </span>
+                {tip}
               </p>
-              <p className="text-[0.875rem] leading-relaxed text-ink">{tip}</p>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="mt-4 rounded-xl border border-line bg-sunken/60 px-4 py-3">
-          <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-ink-3">
-            Recommended action
-          </p>
-          <p className="text-[0.9375rem] leading-relaxed">{clause.action_text}</p>
-        </div>
-      )}
-
-      {/* Remounts on mode change so Professional reopens the quote it used to show inline */}
-      <Evidence
-        key={mode}
-        clause={clause}
-        docId={docId}
-        defaultOpen={mode === "professional"}
-      />
-    </m.div>
+            )}
+          </>
+        )}
+        <p className="mt-4 text-[0.875rem] text-ink-3">{Math.round(clause.confidence * 100)}% match confidence
+          {!clause.original_text && ". Based on the document as a whole, so there is no single passage to quote."}
+        </p>
+      </div>
+    </article>
   );
 }

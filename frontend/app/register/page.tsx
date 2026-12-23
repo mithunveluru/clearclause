@@ -35,10 +35,10 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Upload a document and see its findings in a few moments."
-      footer={<>Already have an account? <Link href="/login" className="font-medium text-brand hover:underline">Sign in</Link></>}
+      subtitle="Next, you’ll upload the agreement you want reviewed."
+      footer={<>Already have an account? <Link href="/login" className="link">Sign in</Link></>}
     >
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      <form onSubmit={submit} className="flex flex-col gap-5">
         <Field label="Email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <PasswordField
           label="Password"
@@ -55,10 +55,10 @@ export default function RegisterPage() {
         <Button size="lg" disabled={busy} className="mt-1 w-full">
           {busy ? "Creating account…" : "Create account"}
         </Button>
-        <p className="text-center text-[0.75rem] leading-relaxed text-ink-3">
+        <p className="text-[0.875rem] leading-relaxed text-ink-3">
           By continuing you agree to the{" "}
-          <Link href="/legal/terms" className="font-medium text-ink-2 hover:text-brand">Terms</Link> and{" "}
-          <Link href="/legal/privacy" className="font-medium text-ink-2 hover:text-brand">Privacy Policy</Link>.
+          <Link href="/legal/terms" className="link">Terms</Link> and{" "}
+          <Link href="/legal/privacy" className="link">Privacy Policy</Link>.
         </p>
       </form>
     </AuthShell>

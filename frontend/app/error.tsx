@@ -15,15 +15,15 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-6 text-center">
-      <Mark className="h-9 w-9" />
-      <h1 className="mt-6 text-[1.375rem] font-semibold tracking-tight">Something went wrong</h1>
-      <p className="mt-2 max-w-sm text-[0.9375rem] leading-relaxed text-ink-2">
-        An unexpected error stopped this page. Your documents are unaffected.
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-5">
+      <Mark className="h-10 w-10" />
+      <h1 className="t-title mt-6">This page stopped working</h1>
+      <p className="mt-3 text-base leading-relaxed text-ink-2">
+        Something unexpected went wrong here. Your documents are unaffected.
       </p>
-      <div className="mt-7 flex gap-2">
+      <div className="mt-7 flex flex-wrap gap-3">
         <Button onClick={reset}>Try again</Button>
-        <ButtonLink href="/dashboard" variant="ghost">Go to documents</ButtonLink>
+        <ButtonLink href="/dashboard" variant="secondary">Go to your documents</ButtonLink>
       </div>
     </main>
   );

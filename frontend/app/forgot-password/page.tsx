@@ -25,7 +25,7 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  const back = <Link href="/login" className="font-medium text-brand hover:underline">Back to sign in</Link>;
+  const back = <Link href="/login" className="link">Back to sign in</Link>;
 
   // Deliberately the same message whether or not the address has an
   // account — the API does not reveal that, and neither should this page
@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell title="Reset your password" subtitle="We'll email you a link to choose a new one." footer={back}>
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      <form onSubmit={submit} className="flex flex-col gap-5">
         <Field label="Email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <Notice>{err}</Notice>
         <Button size="lg" disabled={busy} className="mt-1 w-full">

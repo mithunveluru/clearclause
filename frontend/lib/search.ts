@@ -1,4 +1,5 @@
 import type { ExplorerDoc } from "@/lib/api";
+import { issueLabel } from "./ui";
 
 /**
  * Search across everything the explorer already holds.
@@ -29,9 +30,9 @@ export type SearchHit = {
 };
 
 export const KIND_LABEL: Record<HitKind, string> = {
-  clause: "Clause",
-  timeline: "Timeline",
-  financial: "Financial",
+  clause: "Finding",
+  timeline: "Date or period",
+  financial: "Money term",
   question: "Question",
   figure: "Key figure",
   strength: "In your favour",
@@ -96,12 +97,12 @@ export function searchExplorer(explorer: ExplorerDoc, query: string): SearchHit[
   for (const section of explorer.sections) {
     for (const c of section.clauses) {
       hits.push(
-        hit("clause", section.id, section.label, [
+        hit("clause", section.id, issueLabel(c.issue_type), [
           c.plain_english,
           c.why_it_matters,
           c.action_text,
           c.original_text,
-          c.issue_type.replace(/_/g, " "),
+          section.label,
         ], tokens)
       );
     }
@@ -132,7 +133,7 @@ export function searchExplorer(explorer: ExplorerDoc, query: string): SearchHit[
     hits.push(hit("figure", "overview", h.label, [h.value], tokens));
   }
   for (const s of explorer.strengths) {
-    hits.push(hit("strength", "strengths", "In your favour", [s], tokens));
+    hits.push(hit("strength", "overview", "In your favour", [s], tokens));
   }
   for (const r of explorer.recommendations) {
     hits.push(hit("recommendation", "overview", "Recommended action", [r], tokens));

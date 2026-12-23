@@ -1,32 +1,32 @@
 import type { Metadata } from "next";
-import { Inter, Newsreader } from "next/font/google";
-import { MotionProvider } from "@/components/ui/MotionProvider";
+import { Schibsted_Grotesk, STIX_Two_Text } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
+// latin-ext carries the rupee sign
+const sans = Schibsted_Grotesk({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-sans",
   display: "swap",
 });
 
-const serif = Newsreader({
-  subsets: ["latin"],
-  variable: "--font-serif",
+const contract = STIX_Two_Text({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-contract",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "ClearClause — Understand the details that matter",
+  title: "ClearClause: know what you’re signing",
   description:
-    "ClearClause identifies what kind of financial or property document you have, surfaces the clauses that carry risk, and shows the wording behind every finding.",
+    "Upload a loan, rental or property agreement. ClearClause highlights the clauses that could cost you and explains each one beside the original wording.",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${serif.variable}`}>
-      <body className="min-h-screen"><MotionProvider>{children}</MotionProvider></body>
+    <html lang="en" className={`${sans.variable} ${contract.variable}`}>
+      <body className="min-h-screen">{children}</body>
     </html>
   );
 }

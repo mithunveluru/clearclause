@@ -1,36 +1,19 @@
 import type { Config } from "tailwindcss";
-import { BRAND, RISK } from "./lib/ui";
+import { COLORS, RISK } from "./lib/ui";
 
 export default {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        canvas: "#faf9f6",
-        surface: "#ffffff",
-        sunken: "#f3f1ec",
-        // Every step clears WCAG AA (4.5:1) on canvas/surface/sunken
-        ink: {
-          DEFAULT: "#20231f", // 15.1:1
-          2: "#5e625b",       //  5.9:1
-          3: "#6b6f68",       //  4.9:1 (4.5 on sunken)
-        },
-        line: {
-          DEFAULT: "#e7e5df",
-          strong: "#d9d6ce",
-        },
-        brand: {
-          DEFAULT: BRAND,
-          accent: "#435340", // hover/pressed
-          deep: "#1f2a1d",   // dark editorial panels
-          soft: "#eef1ea",
-        },
-        // Secondary accents: decoration and category, never risk
-        slate: "#5a6b8a",
-        ochre: { DEFAULT: "#c3a779", soft: "#f4ecdd" },
-        accent: BRAND,
-        // Generated from lib/ui.ts RISK — the single source, with the contrast notes.
-        // `text-risk-high` and `bg-risk-high-tint` are the same values severityMeta() returns.
+        canvas: COLORS.canvas,
+        surface: COLORS.surface,
+        sunken: COLORS.sunken,
+        ink: { DEFAULT: COLORS.ink, 2: COLORS.ink2, 3: COLORS.ink3 },
+        line: { DEFAULT: "#dce2ec", strong: "#bcc5d6" },
+        brand: { DEFAULT: COLORS.brand, deep: COLORS.brandDeep, soft: "#e8ecfc" },
+        mark: { DEFAULT: COLORS.mark, soft: "#fff7cf" },
+        // `text-risk-high` and `bg-risk-high-tint` match what severityMeta() returns
         risk: {
           low: { DEFAULT: RISK.low.color, tint: RISK.low.tint },
           moderate: { DEFAULT: RISK.medium.color, tint: RISK.medium.tint },
@@ -39,47 +22,25 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
-        serif: ["var(--font-serif)", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        // Only for words that come from a document
+        contract: ["var(--font-contract)", "Times New Roman", "serif"],
       },
-      letterSpacing: {
-        tight: "-0.02em",
-        tighter: "-0.035em",
-      },
-      borderRadius: {
-        lg: "10px",
-        xl: "12px",
-        "2xl": "16px",
-        "3xl": "22px",
-      },
+      borderRadius: { DEFAULT: "6px", md: "8px", lg: "10px", xl: "14px" },
       boxShadow: {
-        // Warm, low elevation, paired with a hairline border
-        xs: "0 1px 2px rgba(32,35,31,0.05)",
-        soft: "0 1px 2px rgba(32,35,31,0.04), 0 1px 3px rgba(32,35,31,0.03)",
-        raised: "0 2px 4px -1px rgba(32,35,31,0.05), 0 10px 22px -8px rgba(32,35,31,0.10)",
-        lift: "0 12px 32px -12px rgba(32,35,31,0.16), 0 24px 60px -24px rgba(32,35,31,0.14)",
-        brand: "0 4px 12px -4px rgba(79,97,73,0.40)",
+        raised: "0 1px 2px rgba(18,26,46,0.06), 0 8px 24px -10px rgba(18,26,46,0.18)",
+        page: "0 1px 2px rgba(18,26,46,0.10), 0 28px 60px -24px rgba(10,18,60,0.45)",
       },
-      maxWidth: {
-        content: "1120px",
-      },
-      transitionTimingFunction: {
-        smooth: "cubic-bezier(0.22, 1, 0.36, 1)",
-      },
+      maxWidth: { content: "1200px", workspace: "1360px" },
       keyframes: {
-        // CSS, not framer: plays before hydration, so the hero is never stuck hidden
-        rise: {
-          "0%": { opacity: "0", transform: "translateY(12px)" },
-          "100%": { opacity: "1", transform: "none" },
-        },
-        shimmer: {
-          "0%": { backgroundPosition: "-200% 0" },
-          "100%": { backgroundPosition: "200% 0" },
-        },
+        enter: { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "none" } },
+        sweep: { from: { backgroundSize: "0% 100%" }, to: { backgroundSize: "100% 100%" } },
+        slide: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(300%)" } },
       },
       animation: {
-        shimmer: "shimmer 2.2s linear infinite",
-        rise: "rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both",
+        enter: "enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both",
+        sweep: "sweep 700ms cubic-bezier(0.6, 0, 0.3, 1) both",
+        slide: "slide 1.3s ease-in-out infinite",
       },
     },
   },

@@ -1,23 +1,20 @@
 "use client";
-import { m } from "framer-motion";
-import { ChevronRight, FileText, RotateCcw, Search, Trash2 } from "lucide-react";
+import { RotateCcw, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { deleteDocument, DOCUMENTS_PAGE_SIZE, listDocuments, type Doc } from "@/lib/api";
-import { AppShell, PageHeader } from "@/components/AppShell";
+import { AppShell } from "@/components/AppShell";
 import UploadDropzone from "@/components/UploadDropzone";
-import { Button, ButtonLink } from "@/components/ui/Button";
-import { Notice } from "@/components/ui/Form";
-import { easeSmooth, staggerContainer, staggerItem } from "@/components/ui/motion";
-import { DocRowSkeleton } from "@/components/ui/Skeleton";
+import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { docTypeLabel } from "@/lib/ui";
+import { daysLeft, docTypeLabel } from "@/lib/ui";
 
 const FILTERS = [
   ["all", "All"],
-  ["ready", "Reviewed"],
-  ["active", "In progress"],
+  ["ready", "Ready"],
+  ["active", "Reviewing"],
   ["failed", "Failed"],
 ] as const;
 type Filter = (typeof FILTERS)[number][0];
@@ -25,8 +22,15 @@ type Filter = (typeof FILTERS)[number][0];
 const bucket = (s: string): Filter => (s === "report_ready" ? "ready" : s === "failed" ? "failed" : "active");
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
+
+function deletionLabel(iso: string) {
+  const d = daysLeft(iso);
+  return d === 0 ? "due for deletion" : d === 1 ? "deleted within a day" : `deleted in ${d} days`;
+}
+
+const COLUMNS = "lg:grid-cols-[minmax(0,1fr)_10rem_11rem_7rem_2.75rem]";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -42,7 +46,7 @@ export default function Dashboard() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
-  useEffect(() => { document.title = "Documents — ClearClause"; }, []);
+  useEffect(() => { document.title = "Your documents | ClearClause"; }, []);
 
   // 401s are handled (refresh, then /login) inside api.ts; anything else is shown here
   const refresh = useCallback(() => {
@@ -121,185 +125,144 @@ export default function Dashboard() {
   const empty = !loading && !loadErr && docs.length === 0;
 
   return (
-    <AppShell crumbs={[{ label: "Documents" }]}>
-      <m.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: easeSmooth }}
-        className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10"
-      >
-        <PageHeader
-          title="Documents"
-          description="Add a loan, subscription, credit card, rental, sale agreement or patta document to review it."
-        />
-
-        <section aria-labelledby="upload-h" className="mt-8">
-          <h2 id="upload-h" className="sr-only">Analyze a document</h2>
-          <UploadDropzone onUploaded={(doc) => router.push(`/documents/${doc.id}`)} />
-          <p className="mt-2.5 text-[0.75rem] text-ink-3">
-            Files are deleted automatically seven days after upload.{" "}
-            <Link href="/legal/privacy" className="underline-offset-2 hover:text-ink hover:underline">How documents are handled</Link>
+    <AppShell>
+      <div className="mx-auto max-w-content px-5 pb-24 pt-8 sm:px-8 sm:pt-11">
+        <h1 className="t-page">{empty ? "Add your first document" : "Your documents"}</h1>
+        {empty && (
+          <p className="mt-2 max-w-prose text-[1.0625rem] leading-relaxed text-ink-2">
+            Use a loan, credit card, subscription, rental or sale agreement, or a patta. You’ll see
+            the clauses worth questioning next to their original wording.
           </p>
+        )}
+
+        <section aria-label="Add a document" className="mt-6">
+          <UploadDropzone tall={empty} onUploaded={(doc) => router.push(`/documents/${doc.id}`)} />
         </section>
 
-        <section aria-labelledby="library-h" className="mt-12">
-          <div className="flex items-baseline justify-between">
-            <h2 id="library-h" className="text-[1rem] font-semibold tracking-tight">Your documents</h2>
+        {empty && (
+          <p className="mt-6 text-base text-ink-2">
+            Nothing to hand? <Link href="/sample" className="link">Look through a sample review</Link>
+          </p>
+        )}
+
+        {!empty && (
+          <section aria-label="Documents" className="mt-10">
             {docs.length > 0 && (
-              <span className="text-[0.8125rem] tabular-nums text-ink-3">
-                {docs.length}{hasMore ? "+" : ""} document{docs.length === 1 ? "" : "s"}
-              </span>
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div role="group" aria-label="Filter by status" className="-mx-5 flex gap-5 overflow-x-auto px-5 scrollbar-none sm:mx-0 sm:gap-6 sm:px-0">
+                  {FILTERS.map(([id, label]) => (
+                    <button
+                      key={id}
+                      onClick={() => setFilter(id)}
+                      aria-pressed={filter === id}
+                      className={`h-11 shrink-0 border-b-[3px] text-[0.9375rem] font-semibold transition-colors ${
+                        filter === id ? "border-brand text-ink" : "border-transparent text-ink-3 hover:text-ink"
+                      }`}
+                    >
+                      {label} <span className="ml-0.5 font-normal tabular-nums">{counts[id]}{id === "all" && hasMore ? "+" : ""}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="relative md:w-72">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3" strokeWidth={1.75} aria-hidden />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search by name or type"
+                    aria-label="Search documents by name or type"
+                    className="field pl-10"
+                  />
+                </div>
+              </div>
             )}
-          </div>
 
-          {docs.length > 0 && (
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" strokeWidth={1.75} aria-hidden />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Filter by name or type"
-                  aria-label="Filter documents by name or type"
-                  className="field h-10 pl-9 text-[0.875rem]"
-                />
-              </div>
-              <div role="group" aria-label="Filter by status" className="flex gap-1 overflow-x-auto rounded-lg border border-line bg-sunken/60 p-1">
-                {FILTERS.map(([id, label]) => (
-                  <button
-                    key={id}
-                    onClick={() => setFilter(id)}
-                    aria-pressed={filter === id}
-                    className={`shrink-0 rounded-md px-2.5 py-1.5 text-[0.8125rem] font-medium transition-colors duration-150 ${
-                      filter === id ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink"
-                    }`}
-                  >
-                    {label} <span className="tabular-nums text-ink-3">{counts[id]}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="mt-4">
-            {loading ? (
-              <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" aria-busy="true" aria-label="Loading documents">
-                {[0, 1, 2].map((i) => <DocRowSkeleton key={i} />)}
-              </div>
-            ) : loadErr ? (
-              <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
-                <p className="text-[0.9375rem] font-medium">Your documents couldn&rsquo;t be loaded</p>
-                <p className="mt-1 text-[0.8125rem] text-ink-3">{loadErr}</p>
-                <Button variant="secondary" className="mt-5" onClick={refresh}>
-                  <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Try again
-                </Button>
-              </div>
-            ) : empty ? (
-              <div className="rounded-xl border border-line bg-surface px-6 py-14 text-center">
-                <svg viewBox="0 0 64 48" className="mx-auto h-12 w-16" aria-hidden fill="none">
-                  <rect x="10" y="4" width="34" height="40" rx="3" className="fill-sunken stroke-line-strong" />
-                  <rect x="20" y="8" width="34" height="40" rx="3" className="fill-surface stroke-line-strong" />
-                  <rect x="26" y="18" width="20" height="2" rx="1" className="fill-line-strong" />
-                  <rect x="26" y="24" width="20" height="2" rx="1" className="fill-ochre" />
-                  <rect x="26" y="30" width="13" height="2" rx="1" className="fill-line-strong" />
-                </svg>
-                <p className="mt-5 text-[0.9375rem] font-medium">No documents yet</p>
-                <p className="mx-auto mt-1.5 max-w-sm text-[0.875rem] leading-relaxed text-ink-2">
-                  Add your first document above. You&rsquo;ll see its type, the clauses worth
-                  questioning, and the wording behind each one.
-                </p>
-                <ButtonLink href="/sample" variant="ghost" className="mt-4">See a sample analysis first</ButtonLink>
-              </div>
-            ) : shown.length === 0 ? (
-              <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
-                <p className="text-[0.9375rem] font-medium">No documents match</p>
-                <p className="mt-1 text-[0.8125rem] text-ink-3">
-                  Try a different name, or{" "}
-                  <button className="font-medium text-brand hover:underline" onClick={() => { setQuery(""); setFilter("all"); }}>
-                    clear filters
-                  </button>
-                  .{hasMore && " Only loaded documents are filtered."}
-                </p>
-              </div>
-            ) : (
-              <m.ul
-                variants={staggerContainer}
-                initial="initial"
-                animate="animate"
-                className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface"
-              >
-                {shown.map((d) => (
-                  <m.li key={d.id} variants={staggerItem} className="group relative">
-                    {confirmDelete === d.id ? (
-                      <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                        <div className="min-w-0">
-                          <p className="text-[0.9375rem]">
-                            Delete <span className="break-all font-medium">{d.original_filename}</span>?
-                          </p>
-                          <p className="text-[0.8125rem] text-ink-3">The file, its findings and its report are removed.</p>
-                          {deleteErr && <p role="alert" className="mt-1 text-[0.8125rem] text-risk-high">{deleteErr}</p>}
-                        </div>
-                        <div className="flex shrink-0 gap-2">
-                          <Button variant="ghost" autoFocus onClick={() => { setConfirmDelete(null); setDeleteErr(""); }}>Cancel</Button>
-                          <Button variant="danger" onClick={() => handleDelete(d.id)} disabled={deleting}>
-                            {deleting ? "Deleting…" : "Delete"}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <Link
-                          href={`/documents/${d.id}`}
-                          className="flex items-center gap-3.5 py-3.5 pl-4 pr-24 transition-colors duration-150 hover:bg-sunken/50 focus-visible:bg-sunken/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/30 sm:pl-5"
-                        >
-                          <FileText className="h-[18px] w-[18px] shrink-0 text-ink-3" strokeWidth={1.5} aria-hidden />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[0.9375rem] font-medium" title={d.original_filename}>{d.original_filename}</p>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ink-3">
-                              <span>
-                                {!d.classified_type && bucket(d.status) === "active" ? "Identifying type…" : docTypeLabel(d.classified_type)}
-                              </span>
-                              <span aria-hidden>·</span>
-                              <time dateTime={d.created_at} className="tabular-nums">{fmtDate(d.created_at)}</time>
-                            </p>
+            <div className="mt-4">
+              {loading ? (
+                <div className="panel divide-y divide-line" aria-busy="true" aria-label="Loading documents">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center justify-between gap-6 px-5 py-5">
+                      <Skeleton className="h-5 w-2/5" />
+                      <Skeleton className="h-5 w-20" />
+                    </div>
+                  ))}
+                </div>
+              ) : loadErr ? (
+                <div className="panel p-6 sm:p-8">
+                  <h2 className="t-section">Your documents couldn’t be loaded</h2>
+                  <p className="mt-1.5 text-base text-ink-2">They’re still there. Check your connection and try again. ({loadErr})</p>
+                  <Button variant="secondary" className="mt-5" onClick={refresh}>
+                    <RotateCcw className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden /> Try again
+                  </Button>
+                </div>
+              ) : shown.length === 0 ? (
+                <div className="panel p-6 sm:p-8">
+                  <p className="t-section">Nothing matches{query.trim() && ` “${query.trim()}”`}</p>
+                  {hasMore && <p className="mt-1.5 text-base text-ink-2">Only the documents loaded so far are searched.</p>}
+                  <Button variant="secondary" className="mt-5" onClick={() => { setQuery(""); setFilter("all"); }}>Show all documents</Button>
+                </div>
+              ) : (
+                <>
+                  <div aria-hidden className={`hidden gap-6 px-5 pb-2 text-[0.875rem] text-ink-3 lg:grid ${COLUMNS}`}>
+                    <span>Name</span><span>Type</span><span>Added</span><span>Status</span>
+                  </div>
+                  <ul className="panel divide-y divide-line">
+                    {shown.map((d) => (
+                      <li key={d.id}>
+                        {confirmDelete === d.id ? (
+                          <div className="flex flex-col gap-4 bg-risk-high-tint px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="min-w-0">
+                              <p className="text-base">Delete <span className="break-words font-semibold">{d.original_filename}</span>?</p>
+                              <p className="text-[0.9375rem] text-ink-2">This removes the file, its review and its report. It can’t be undone.</p>
+                              {deleteErr && <p role="alert" className="mt-1 text-[0.9375rem] font-medium text-risk-high">{deleteErr}</p>}
+                            </div>
+                            <div className="flex shrink-0 gap-2.5">
+                              <Button variant="secondary" size="sm" autoFocus onClick={() => { setConfirmDelete(null); setDeleteErr(""); }}>Keep it</Button>
+                              <Button variant="danger" size="sm" onClick={() => handleDelete(d.id)} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</Button>
+                            </div>
                           </div>
-                          <StatusBadge status={d.status} />
-                        </Link>
-                        <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
-                          <button
-                            onClick={() => setConfirmDelete(d.id)}
-                            aria-label={`Delete ${d.original_filename}`}
-                            className="flex h-9 w-9 items-center justify-center rounded-md text-ink-3 opacity-100 transition hover:bg-surface hover:text-risk-high focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 sm:opacity-0 sm:group-hover:opacity-100"
-                          >
-                            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                          </button>
-                          <ChevronRight className="h-4 w-4 text-ink-3 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden />
-                        </div>
-                      </>
-                    )}
-                  </m.li>
-                ))}
-              </m.ul>
-            )}
-          </div>
+                        ) : (
+                          // The link stretches over the row; the delete button sits above it
+                          <div className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-4 transition-colors hover:bg-brand-soft/50 lg:gap-x-6 lg:py-3.5 ${COLUMNS}`}>
+                            <Link
+                              href={`/documents/${d.id}`}
+                              title={d.original_filename}
+                              className="truncate text-[1.0625rem] font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
+                            >
+                              {d.original_filename}
+                            </Link>
+                            <span className="col-start-1 row-start-2 text-[0.9375rem] text-ink-2 lg:col-start-auto lg:row-start-auto">
+                              {!d.classified_type && bucket(d.status) === "active" ? "Identifying…" : docTypeLabel(d.classified_type)}
+                            </span>
+                            <span className="col-start-1 row-start-3 text-[0.9375rem] text-ink-2 lg:col-start-auto lg:row-start-auto">
+                              <time dateTime={d.created_at}>{fmtDate(d.created_at)}</time>
+                              <span className="text-[0.875rem] text-ink-3 before:content-[',_'] lg:block lg:before:content-none">{deletionLabel(d.created_at)}</span>
+                            </span>
+                            <span className="col-start-2 row-start-1 lg:col-start-auto lg:row-start-auto"><StatusBadge status={d.status} /></span>
+                            <button
+                              onClick={() => { setDeleteErr(""); setConfirmDelete(d.id); }}
+                              aria-label={`Delete ${d.original_filename}`}
+                              className="relative z-10 col-start-2 row-span-2 row-start-2 -mr-2.5 flex h-11 w-11 items-center justify-center justify-self-end rounded text-ink-3 transition-colors hover:bg-risk-high-tint hover:text-risk-high lg:col-start-auto lg:row-span-1 lg:row-start-auto"
+                            >
+                              <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
 
-          {hasMore && !loadErr && (
-            <div className="mt-5 flex justify-center">
-              <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
+            {hasMore && !loadErr && (
+              <Button variant="secondary" className="mt-6" onClick={loadMore} disabled={loadingMore}>
                 {loadingMore ? "Loading…" : "Load older documents"}
               </Button>
-            </div>
-          )}
-          {!loading && docs.length > 0 && counts.failed > 0 && filter !== "failed" && (
-            <div className="mt-4">
-              <Notice>
-                {counts.failed} document{counts.failed === 1 ? "" : "s"} couldn&rsquo;t be analyzed. Open one to try again.
-              </Notice>
-            </div>
-          )}
-        </section>
-      </m.div>
+            )}
+          </section>
+        )}
+      </div>
     </AppShell>
   );
 }

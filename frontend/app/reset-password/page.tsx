@@ -8,7 +8,7 @@ import { AuthShell, Notice, PasswordField } from "@/components/ui/Form";
 
 const MIN_LENGTH = 8;
 
-const newLink = <Link href="/forgot-password" className="font-medium text-brand hover:underline">Request a new link</Link>;
+const newLink = <Link href="/forgot-password" className="link">Request a new link</Link>;
 
 function ResetForm() {
   const router = useRouter();
@@ -52,7 +52,7 @@ function ResetForm() {
       subtitle={`At least ${MIN_LENGTH} characters. A short phrase beats a short password.`}
       footer={newLink}
     >
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      <form onSubmit={submit} className="flex flex-col gap-5">
         <PasswordField label="New password" required minLength={MIN_LENGTH} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <PasswordField
           label="Confirm new password"

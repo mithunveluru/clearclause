@@ -3,7 +3,7 @@ import { Download, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { deleteAccount, exportAccount } from "@/lib/api";
-import { AppShell, PageHeader } from "@/components/AppShell";
+import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Notice, PasswordField } from "@/components/ui/Form";
 
@@ -15,7 +15,7 @@ export default function AccountPage() {
   const [deleting, setDeleting] = useState(false);
   const [err, setErr] = useState("");
 
-  useEffect(() => { document.title = "Account — ClearClause"; }, []);
+  useEffect(() => { document.title = "Account | ClearClause"; }, []);
 
   async function download() {
     setErr("");
@@ -53,75 +53,63 @@ export default function AccountPage() {
   }
 
   return (
-    <AppShell crumbs={[{ label: "Account" }]}>
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
-        <PageHeader
-          title="Account"
-          description="Documents are deleted automatically seven days after upload. These controls cover everything else."
-        />
+    <AppShell>
+      <div className="mx-auto max-w-3xl px-5 pb-24 pt-8 sm:px-8 sm:pt-11">
+        <h1 className="t-page">Account</h1>
+        <p className="mt-2 max-w-prose text-base leading-relaxed text-ink-2">
+          Documents are deleted automatically seven days after upload. These controls cover
+          everything else we hold.
+        </p>
 
         {err && <div className="mt-6"><Notice>{err}</Notice></div>}
 
-        <div className="mt-8 divide-y divide-line rounded-xl border border-line bg-surface">
-          <section className="grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-start sm:p-6">
-            <div>
-              <h2 className="text-[0.9375rem] font-semibold tracking-tight">Download your data</h2>
-              <p className="mt-1 max-w-prose text-[0.875rem] leading-relaxed text-ink-2">
-                A JSON file containing your account details and every document we still hold,
-                with its findings, entities and scores.
-              </p>
-            </div>
-            <Button variant="secondary" disabled={exporting} onClick={download}>
-              <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              {exporting ? "Preparing…" : "Download export"}
-            </Button>
-          </section>
+        <section className="mt-9 border-t border-line-strong pt-7">
+          <h2 className="t-section">Download your data</h2>
+          <p className="mt-1.5 max-w-prose text-base leading-relaxed text-ink-2">
+            A JSON file with your account details and every document we still hold, including its
+            findings, extracted terms and scores.
+          </p>
+          <Button variant="secondary" className="mt-5" disabled={exporting} onClick={download}>
+            <Download className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />
+            {exporting ? "Preparing…" : "Download data"}
+          </Button>
+        </section>
 
-          <section className="p-5 sm:p-6">
-            <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-start">
-              <div>
-                <h2 className="text-[0.9375rem] font-semibold tracking-tight text-risk-high">Delete your account</h2>
-                <p className="mt-1 max-w-prose text-[0.875rem] leading-relaxed text-ink-2">
-                  Removes your account, every document you have uploaded, and every report
-                  generated from them. This cannot be undone. Download your data first if you
-                  want a copy.
-                </p>
-              </div>
-              {!confirming && (
-                <Button variant="secondary" onClick={() => setConfirming(true)}>
-                  <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-                  Delete account
+        <section className="mt-10 border-t border-line-strong pt-7">
+          <h2 className="t-section">Delete your account</h2>
+          <p className="mt-1.5 max-w-prose text-base leading-relaxed text-ink-2">
+            Removes your account, every document you uploaded and every report made from them. This
+            can’t be undone, so download your data first if you want a copy.
+          </p>
+          {confirming ? (
+            <form onSubmit={erase} className="mt-5 max-w-md space-y-5 rounded-lg bg-risk-high-tint p-5 sm:p-6">
+              <PasswordField
+                label="Enter your password to confirm"
+                required
+                autoFocus
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-2.5">
+                <Button variant="danger" disabled={deleting}>{deleting ? "Deleting…" : "Delete my account"}</Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={deleting}
+                  onClick={() => { setConfirming(false); setPassword(""); setErr(""); }}
+                >
+                  Keep my account
                 </Button>
-              )}
-            </div>
-
-            {confirming && (
-              <form onSubmit={erase} className="mt-5 max-w-sm space-y-3 rounded-lg border border-risk-high/25 bg-risk-high-tint/50 p-4">
-                <PasswordField
-                  label="Enter your password to confirm"
-                  required
-                  autoFocus
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <div className="flex gap-2">
-                  <Button variant="danger" disabled={deleting}>
-                    {deleting ? "Deleting…" : "Delete everything"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={deleting}
-                    onClick={() => { setConfirming(false); setPassword(""); setErr(""); }}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            )}
-          </section>
-        </div>
+              </div>
+            </form>
+          ) : (
+            <Button variant="secondary" className="mt-5 text-risk-high" onClick={() => setConfirming(true)}>
+              <Trash2 className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />
+              Delete account
+            </Button>
+          )}
+        </section>
       </div>
     </AppShell>
   );
