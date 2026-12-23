@@ -1,5 +1,5 @@
 from celery import Celery
-from celery.signals import worker_process_init
+from celery.signals import beat_init, worker_process_init
 
 from app.core.config import settings
 
@@ -34,6 +34,13 @@ celery_app.conf.beat_schedule = {
         "schedule": 86400.0,
     }
 }
+
+
+@beat_init.connect
+def _cleanup_on_start(**_kwargs):
+    # Beat keeps its timer on local disk, so a host that sleeps or redeploys within
+    # a day restarts the wait each time and the scheduled run never comes due
+    celery_app.send_task("cleanup_stale_files")
 
 
 @worker_process_init.connect

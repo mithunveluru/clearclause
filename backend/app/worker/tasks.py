@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import smtplib
 from datetime import datetime, timedelta
@@ -12,6 +13,8 @@ from app.models.document import Document
 from app.models.report import Report
 from app.services.document_service import purge_vectors
 from app.worker.celery_app import celery_app
+
+logger = logging.getLogger(__name__)
 
 
 def _sweep_local_orphans(keep: set[str], store: storage.Storage) -> int:
@@ -46,13 +49,26 @@ async def _cleanup() -> dict:
         async with Session() as db:
             # Filter in SQL; the whole table grew memory
             stale = (
-                await db.execute(select(Document).where(Document.created_at < cutoff))
-            ).scalars().all()
-            for d in stale:
-                store.delete(d.file_path)
+                await db.execute(
+                    select(Document, Report.pdf_path)
+                    .outerjoin(Report, Report.document_id == Document.id)
+                    .where(Document.created_at < cutoff)
+                )
+            ).all()
+            failed = 0
+            for d, report_path in stale:
+                try:
+                    if report_path:
+                        store.delete(report_path)
+                    store.delete(d.file_path)
+                except Exception:
+                    # Keep the row: it is the only record of the file, and the next run retries
+                    logger.exception("retention could not delete files for document %s", d.id)
+                    failed += 1
+                    continue
                 purge_vectors(d.id)
                 await db.delete(d)  # cascades to clauses/findings/scores/reports rows
-            await db.commit()
+                await db.commit()
 
             # Keys only, not rows
             keep = set((await db.execute(select(Document.file_path))).scalars().all())
@@ -60,7 +76,11 @@ async def _cleanup() -> dict:
                 p for p in (await db.execute(select(Report.pdf_path))).scalars().all() if p
             }
             orphans = _sweep_local_orphans(keep, store)
-            return {"stale_docs": len(stale), "orphan_files": orphans}
+            return {
+                "stale_docs": len(stale) - failed,
+                "failed_docs": failed,
+                "orphan_files": orphans,
+            }
     finally:
         await engine.dispose()
 

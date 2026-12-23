@@ -40,6 +40,9 @@ is mandatory, not optional.
 2. Create an **API token** scoped to that bucket with read/write.
 3. Note the **Access Key ID**, **Secret Access Key**, and the **S3 endpoint**
    (`https://<account-id>.r2.cloudflarestorage.com`).
+4. Under **Settings → Object Lifecycle Rules**, add a rule that deletes objects after
+   **8 days**. The app deletes documents after 7, but only while the instance is awake; this
+   removes the files even if nobody visits. Keep it longer than `FILE_RETENTION_DAYS`.
 
 These documents are people's loan agreements and property deeds. Do not make the bucket
 public, and do not reuse an existing bucket that is.
@@ -163,6 +166,7 @@ These are properties of the platform, not bugs to fix:
 | Limit | Consequence |
 |---|---|
 | **Spin-down after ~15 min idle** | First request takes ~50 s while the container boots. Worse: **a spun-down instance runs no background jobs** — an upload that lands as the service sleeps is not processed until something wakes it. |
+| **Retention waits for a wake-up** | Expired documents are deleted when the instance next starts, not on day 7 exactly. The bucket lifecycle rule in step 1 covers the files; the database rows wait. |
 | **512 MB RAM, shared** | The API and the Celery worker are one process tree. A large scan can OOM the worker *and take the API down with it*. `MAX_PDF_PAGES=10` exists to make this less likely, not impossible. |
 | **Free Postgres expires after 30 days** | Render deletes it. Every account and document is gone. This deployment has a shelf life. |
 | **No persistent disk** | Enforced above by requiring R2. |

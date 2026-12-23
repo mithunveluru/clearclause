@@ -89,12 +89,19 @@ class ReportService:
             cost=cost_dict(cost),
         )
 
+        # Reprocessing overwrites the stored PDF; a new key would strand the old one
+        previous = await self.reports.get(document_id)
+        key = (previous and previous.pdf_path) or storage.new_key("reports", ".pdf")
         # reportlab writes to a path, not bytes
-        key = storage.new_key("reports", ".pdf")
         with storage.temp_file(b"", ".pdf") as tmp:
             build_pdf(summary, tmp)
             with open(tmp, "rb") as f:
                 self.store.put(key, f.read())
 
-        await self.reports.save(document_id, summary, key)
+        try:
+            await self.reports.save(document_id, summary, key)
+        except Exception:
+            # The document may have been deleted meanwhile; no row would point at this file
+            self.store.delete(key)
+            raise
         return summary
